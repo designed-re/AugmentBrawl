@@ -704,6 +704,37 @@ class PaperTest {
     }
 
     @Test
+    void obstructionMatchesPhysicalIceWallAndTracksExpiry() {
+        var arena = practice(player("Bravo")).arena;
+        var world = (ArenaMock) arena.world();
+        Vec start = new Vec(.5, 1.5, -4.5), end = new Vec(.5, 1.5, 4.5);
+        assertTrue(arena.obstruction(start, end).isEmpty());
+        assertTrue(arena.iceWall(new Vec(.5, 0, 2.5), new Vec(0, 0, 1), 20, 16));
+
+        // Check the physical wall independently of the collision grid on this open path.
+        Arena reference =
+                new Arena() {
+                    @Override
+                    public boolean solid(Vec pos) {
+                        int x = (int) Math.floor(pos.x());
+                        int y = Terrain.BASE + (int) Math.floor(pos.y());
+                        int z = (int) Math.floor(pos.z());
+                        return world.getBlockAt(x, y, z).getType() == Material.BLUE_ICE;
+                    }
+                };
+        world.blockReads = 0;
+        var expected = reference.obstruction(start, end);
+        assertTrue(expected.isPresent());
+        assertEquals(44, world.blockReads);
+        world.blockReads = 0;
+        assertEquals(expected, arena.obstruction(start, end));
+        assertEquals(0, world.blockReads);
+
+        server.getScheduler().performTicks(20);
+        assertTrue(arena.obstruction(start, end).isEmpty());
+    }
+
+    @Test
     void iceWallAndSnowTrailHaveIndependentLifetimes() {
         var plugin = practice(player("Bravo"));
         var w = a.getWorld();

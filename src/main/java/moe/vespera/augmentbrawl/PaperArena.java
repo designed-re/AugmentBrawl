@@ -72,10 +72,29 @@ final class PaperArena implements Arena {
 
     @Override
     public boolean solid(Vec pos) {
-        int x = (int) Math.floor(pos.x()),
-                y = (int) Math.floor(pos.y()),
-                z = (int) Math.floor(pos.z());
-        return collisions.solid(x, y, z);
+        return collisions.solid(
+                (int) Math.floor(pos.x()), (int) Math.floor(pos.y()), (int) Math.floor(pos.z()));
+    }
+
+    @Override
+    public Optional<Vec> obstruction(Vec start, Vec end) {
+        // Match Arena's sample positions exactly. Only Paper's solidity is constant per block.
+        Vec delta = end.minus(start);
+        int steps = Math.max(1, (int) Math.ceil(delta.length() / .15));
+        int lastX = 0, lastY = 0, lastZ = 0;
+        for (int i = 1; i <= steps; i++) {
+            double t = (double) i / steps;
+            double px = start.x() + delta.x() * t;
+            double py = start.y() + delta.y() * t;
+            double pz = start.z() + delta.z() * t;
+            int x = (int) Math.floor(px), y = (int) Math.floor(py), z = (int) Math.floor(pz);
+            if (i > 1 && x == lastX && y == lastY && z == lastZ) continue;
+            if (collisions.solid(x, y, z)) return Optional.of(new Vec(px, py, pz));
+            lastX = x;
+            lastY = y;
+            lastZ = z;
+        }
+        return Optional.empty();
     }
 
     @Override
