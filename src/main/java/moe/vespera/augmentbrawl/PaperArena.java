@@ -24,6 +24,7 @@ final class PaperArena implements Arena {
     private final Visuals visual;
     final HealthBars bars;
     private final Map<Block, Integer> walls = new HashMap<>();
+    private final CollisionGrid collisions = new CollisionGrid();
     final GroundEffects ground;
     private final List<Map<String, Object>> trace = new ArrayList<>();
     private List<Vec> spawns;
@@ -74,9 +75,7 @@ final class PaperArena implements Arena {
         int x = (int) Math.floor(pos.x()),
                 y = (int) Math.floor(pos.y()),
                 z = (int) Math.floor(pos.z());
-        if (y > 7 || y < -5 || Math.abs(x) > 44 || Math.abs(z) > 44) return false;
-        if (Terrain.block(x, y, z) != Material.AIR) return true;
-        return !walls.isEmpty() && walls.containsKey(world.getBlockAt(x, Terrain.BASE + y, z));
+        return collisions.solid(x, y, z);
     }
 
     @Override
@@ -397,6 +396,7 @@ final class PaperArena implements Arena {
         }
         for (Block b : plan) {
             walls.put(b, game.now() + duration);
+            collisions.setWall(b, true);
             ground.wall(b);
         }
         cue(Cue.ICE_WALL, pos);
@@ -422,6 +422,7 @@ final class PaperArena implements Arena {
                         e -> {
                             if (game.now() < e.getValue()) return false;
                             ground.meltWall(e.getKey());
+                            collisions.setWall(e.getKey(), false);
                             return true;
                         });
     }
@@ -436,5 +437,6 @@ final class PaperArena implements Arena {
         if (effects != null) effects.clear();
         ground.clear();
         walls.clear();
+        collisions.clearWalls();
     }
 }

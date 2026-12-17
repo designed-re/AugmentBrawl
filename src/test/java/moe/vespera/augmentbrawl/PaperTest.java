@@ -666,6 +666,44 @@ class PaperTest {
     }
 
     @Test
+    void wallCollisionQueriesAvoidWorldReadsThroughExpiryAndRoundClear() {
+        var arena = practice(player("Bravo")).arena;
+        var world = (ArenaMock) arena.world();
+        Vec near = new Vec(-.5, 0, -2.5);
+        Vec far = new Vec(-.5, 0, 3.5);
+        Vec facing = new Vec(0, 0, 1);
+        Vec start = new Vec(-.5, 1.5, -4.5);
+        Vec end = new Vec(-.5, 1.5, 4.5);
+        assertTrue(arena.iceWall(far, facing, 20, 16));
+        assertTrue(arena.iceWall(near, facing, 5, 16));
+        assertTrue(arena.iceWall(near.up(6), facing, 20, 16));
+
+        int before = world.blockReads;
+        assertTrue(arena.solid(near));
+        assertTrue(arena.solid(far.up(1)));
+        assertFalse(arena.solid(near.up(2)));
+        assertEquals(new Vec(-.5, 1.5, -3), arena.obstruction(start, end).orElseThrow());
+        assertTrue(arena.obstruction(start.up(1), end.up(1)).isEmpty());
+        assertEquals(before, world.blockReads);
+
+        server.getScheduler().performTicks(5);
+        before = world.blockReads;
+        assertFalse(arena.solid(near));
+        assertTrue(arena.solid(near.up(7)));
+        assertTrue(arena.solid(far));
+        assertEquals(new Vec(-.5, 1.5, 3), arena.obstruction(start, end).orElseThrow());
+        assertEquals(before, world.blockReads);
+
+        arena.clearRound();
+        before = world.blockReads;
+        assertFalse(arena.solid(far));
+        assertFalse(arena.solid(near.up(7)));
+        assertTrue(arena.solid(near.up(-1)));
+        assertTrue(arena.obstruction(start, end).isEmpty());
+        assertEquals(before, world.blockReads);
+    }
+
+    @Test
     void iceWallAndSnowTrailHaveIndependentLifetimes() {
         var plugin = practice(player("Bravo"));
         var w = a.getWorld();
